@@ -36,8 +36,9 @@ export default async function(req) {
         const raw = atob(base64Data);
         const buffer = new Uint8Array(raw.length);
         for (let i = 0; i < raw.length; i++) buffer[i] = raw.charCodeAt(i);
-        const blob = new Blob([buffer], { type: mimeType });
-        const result = await base44.asServiceRole.integrations.Core.UploadPublicFile({ file: blob });
+        // A integração exige um File (Blob puro é recusado como "campo vazio").
+        const arquivo = new File([buffer], fname, { type: mimeType });
+        const result = await base44.asServiceRole.integrations.Core.UploadPublicFile({ file: arquivo });
         url = result.file_url;
       }
       if (!url) return Response.json({ error: "Arquivo obrigatório" }, { status: 400 });

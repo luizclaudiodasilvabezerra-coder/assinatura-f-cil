@@ -9,8 +9,12 @@ import { splitPdfIfNeeded } from "@/lib/pdfSplit";
 async function compressImage(file, maxWidth = 1600, quality = 0.8) {
   return new Promise((resolve) => {
     const reader = new FileReader();
+    // Imagem que o navegador não abre (ex.: HEIC) segue sem compressão,
+    // em vez de deixar o envio travado no "Enviando…".
+    reader.onerror = () => resolve(file);
     reader.onload = (e) => {
       const img = new Image();
+      img.onerror = () => resolve(file);
       img.onload = () => {
         let { width, height } = img;
         if (width > maxWidth) {
@@ -23,7 +27,10 @@ async function compressImage(file, maxWidth = 1600, quality = 0.8) {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob(
-          (blob) => resolve(new File([blob], file.name.replace(/\.(jpe?g|png|webp|gif|heic)$/i, ".jpg"), { type: "image/jpeg" })),
+          (blob) => {
+            if (!blob) return resolve(file);
+            resolve(new File([blob], file.name.replace(/\.(jpe?g|png|webp|gif|heic)$/i, ".jpg"), { type: "image/jpeg" }));
+          },
           "image/jpeg",
           quality
         );
