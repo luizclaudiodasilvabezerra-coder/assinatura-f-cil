@@ -1,5 +1,6 @@
 // Renomeação de arquivos de envelope na criação, com IA:
 // NF → nº da NF + unidade de negócio | NFS-e → nº da NFS-e + unidade | Boleto → Número do Documento + unidade.
+import { ehDocumentoFiscal } from './documentoFiscal.ts';
 
 const extensaoDe = (url) => {
   const nome = decodeURIComponent(String(url).split("?")[0].split("/").pop() || "");
@@ -32,7 +33,8 @@ export const renomearArquivos = async (base44, arquivos, unidade) => {
   const uni = String(unidade || "").trim();
   const mapa = {};
   const usados = new Set();
-  const alvos = (arquivos || []).filter((a) => a && typeof a.url === "string");
+  // Vídeos e outros anexos que não são documento fiscal mantêm o nome original.
+  const alvos = (arquivos || []).filter((a) => a && typeof a.url === "string" && ehDocumentoFiscal(a.url));
   for (let i = 0; i < alvos.length; i += 6) {
     await Promise.allSettled(alvos.slice(i, i + 6).map(async (a) => {
       try {

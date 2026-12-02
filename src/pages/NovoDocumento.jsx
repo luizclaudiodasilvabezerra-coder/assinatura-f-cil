@@ -130,6 +130,26 @@ export default function NovoDocumento() {
     };
   };
 
+  // Envia os arquivos e devolve os que subiram. Um anexo com problema (ex.: vídeo grande)
+  // não impede o envio dos demais; o motivo aparece no aviso.
+  const subirArquivos = async (allFiles, origHashes) => {
+    const resultados = await Promise.allSettled(allFiles.map((file) => base44.integrations.Core.UploadFile({ file })));
+    const enviados = [];
+    const falhas = [];
+    resultados.forEach((r, i) => {
+      if (r.status === "fulfilled" && r.value?.file_url) enviados.push({ url: r.value.file_url, hash: origHashes[i] });
+      else falhas.push(allFiles[i]?.name || "arquivo");
+    });
+    if (enviados.length) {
+      setHashMap((prev) => {
+        const next = { ...prev };
+        enviados.forEach((e) => { next[e.url] = e.hash; });
+        return next;
+      });
+    }
+    return { urls: enviados.map((e) => e.url), falhas };
+  };
+
   const handleFiles = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -145,21 +165,17 @@ export default function NovoDocumento() {
         const split = await splitPdfIfNeeded(file);
         split.forEach((s) => { allFiles.push(s); origHashes.push(origHash); });
       }
-      const uploaded = await Promise.all(
-        allFiles.map((file) => base44.integrations.Core.UploadFile({ file }))
-      );
-      const urls = uploaded.map((u) => u.file_url);
-      setHashMap((prev) => {
-        const next = { ...prev };
-        uploaded.forEach((u, i) => { next[u.file_url] = origHashes[i]; });
-        return next;
-      });
-      if (loteAtivo !== null) {
+      const { urls, falhas } = await subirArquivos(allFiles, origHashes);
+      if (loteAtivo !== null && urls.length) {
         setLotes((prev) => prev.map((l, i) => i === loteAtivo ? { ...l, arquivos: [...l.arquivos, ...urls] } : l));
       }
-      toast({ title: `${uploaded.length} arquivo(s) enviado(s)` });
-    } catch {
-      toast({ title: "Falha no envio", variant: "destructive" });
+      toast({
+        title: `${urls.length} arquivo(s) enviado(s)`,
+        description: falhas.length ? `Não foi possível enviar: ${falhas.join(", ")}` : undefined,
+        variant: falhas.length ? "destructive" : undefined,
+      });
+    } catch (error) {
+      toast({ title: "Falha no envio", description: error?.message, variant: "destructive" });
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -197,19 +213,15 @@ export default function NovoDocumento() {
         const split = await splitPdfIfNeeded(file);
         split.forEach((s) => { allFiles.push(s); origHashes.push(origHash); });
       }
-      const uploaded = await Promise.all(
-        allFiles.map((file) => base44.integrations.Core.UploadFile({ file }))
-      );
-      const urls = uploaded.map((u) => u.file_url);
-      setHashMap((prev) => {
-        const next = { ...prev };
-        uploaded.forEach((u, i) => { next[u.file_url] = origHashes[i]; });
-        return next;
+      const { urls, falhas } = await subirArquivos(allFiles, origHashes);
+      if (urls.length) setArquivosIndividuais((prev) => [...prev, ...urls]);
+      toast({
+        title: `${urls.length} arquivo(s) enviado(s)`,
+        description: falhas.length ? `Não foi possível enviar: ${falhas.join(", ")}` : undefined,
+        variant: falhas.length ? "destructive" : undefined,
       });
-      setArquivosIndividuais((prev) => [...prev, ...urls]);
-      toast({ title: `${uploaded.length} arquivo(s) enviado(s)` });
-    } catch {
-      toast({ title: "Falha no envio", variant: "destructive" });
+    } catch (error) {
+      toast({ title: "Falha no envio", description: error?.message, variant: "destructive" });
     } finally {
       setUploadingIndividual(false);
       e.target.value = "";

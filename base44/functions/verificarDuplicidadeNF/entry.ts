@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { ehDocumentoFiscal } from '../../shared/documentoFiscal.ts';
 
 const norm = (a) => (typeof a === 'string' ? { url: a, hash: '' } : { url: a.url, hash: a.hash || '' });
 
@@ -27,6 +28,8 @@ export default async function(req) {
     // e os critérios de hash e URL continuam valendo para duplicidade.
     const resultados = [];
     const lerArquivo = async (url) => {
+      // Vídeos, áudios e outros anexos não são documentos fiscais: não vão para a IA.
+      if (!ehDocumentoFiscal(url)) return { numero_nf: '', emitente: '', numero_documento: '' };
       const pedir = () => base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: `Analise este documento fiscal (Nota Fiscal, NFS-e ou boleto) e extraia:
 - numero_nf: o número principal da NF/boleto, preservando os zeros à esquerda;
