@@ -284,7 +284,7 @@ export default function AssinarDiretoria() {
         const rec = await base44.entities.Assinatura.create({
           documento_id: id, documento_titulo: doc.titulo, arquivo_url: stampedUrl,
           arquivo_original_url: sig.arquivo_original_url || fileUrl,
-          assinante_nome: nome, assinante_cadastro_id: cadastroId || undefined, imagem_url, tipo: modo,
+          assinante_nome: nome, assinante_email: user?.email || "", assinante_cadastro_id: cadastroId || undefined, imagem_url, tipo: modo,
           etapa: "master", autorizado, observacao, indent, pos_x: pos.x, pos_y: pos.y,
           unidade_negocio: doc.unidade_negocio || "", operacao: doc.operacao || "",
           status: "assinado", data_assinatura: new Date().toISOString(),

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate, Navigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import EnvelopeRecusado from "@/components/EnvelopeRecusado";
 import { dataURLToFile, formatDate } from "@/lib/signatureUtils";
 import { base64ToBlob, baixarEnvelopePdf, baixarArquivoPdf } from "@/lib/pdfDownload";
 import { validarSenhaGestor, gestorTemSenha, SENHA_MASTER_RECUSA } from "@/lib/acessos";
-import { podeAssinarGestao, somenteConsultaEnvelopes, souSignatarioDeOrigem, temVisaoTotalPainel, participaDoEnvelope, destinatarioComoSignatario, nomeDoUsuario, podeVerLog } from "@/lib/permissoes";
+import { podeAssinarGestao, somenteConsultaEnvelopes, souSignatarioDeOrigem, temVisaoTotalPainel, participaDoEnvelope, destinatarioComoSignatario, nomeDoUsuario, podeVerLog, getPermissoes } from "@/lib/permissoes";
 import { useAuth } from "@/lib/AuthContext";
 import { loteDoArquivo, carimbarEUploadar } from "@/lib/carimbarLote";
 import LoteFolders from "@/components/LoteFolders";
@@ -456,6 +456,13 @@ export default function AssinarDocumento() {
 
   if (loading) return (<div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>);
   if (!doc) return (<div className="min-h-screen flex flex-col items-center justify-center gap-4"><p className="text-muted-foreground">Documento não encontrado.</p><Button asChild variant="outline"><Link to="/">Voltar</Link></Button></div>);
+
+  // Membro da diretoria com o envelope já na etapa final: leva direto à tela da diretoria.
+  // Sem isso, um link antigo do envelope (/assinar/…) barrava o diretor com "sem acesso".
+  if (getPermissoes(user)?.tipo === "diretoria" && ["pendente_diretoria", "assinado_diretoria"].includes(doc.status)) {
+    return <Navigate to={`/assinar-diretoria/${id}`} replace />;
+  }
+
   if (user && !consulta && !assumeComoDestinatario && !podeAssinarGestao(user, doc)) return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4">
       <Lock className="w-10 h-10 text-muted-foreground" />

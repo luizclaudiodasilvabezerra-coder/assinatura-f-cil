@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import RedirecionarCapa from '@/components/RedirecionarCapa';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
@@ -60,7 +61,7 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/capa" replace />} />}>
+      <Route element={<ProtectedRoute unauthenticatedElement={<RedirecionarCapa />} />}>
         <Route path="/" element={<Home />} />
         <Route path="/novo" element={<NovoDocumento />} />
         <Route path="/assinar/:id" element={<AssinarDocumento />} />
