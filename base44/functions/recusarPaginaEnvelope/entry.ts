@@ -32,11 +32,24 @@ export default async function(req) {
     });
     const arquivos = doc.arquivos.filter((url) => url !== arquivoUrl);
     const lotes = (doc.lotes || []).map((l) => ({ ...l, arquivos: (l.arquivos || []).filter((url) => url !== arquivoUrl) })).filter((l) => l.arquivos.length);
+    // A página recusada sai do envelope: o nº de NF e o hash dela saem junto do índice.
+    // Sem isso a verificação de duplicidade continua acusando uma NF que não está mais aqui.
+    const removidos = (doc.arquivos_nf || []).filter((an) => an && an.arquivo === arquivoUrl);
+    const arquivosNf = (doc.arquivos_nf || []).filter((an) => an && an.arquivo !== arquivoUrl);
+    const numerosRemovidos = new Set(removidos.map((an) => an.numero_nf).filter(Boolean));
+    const numerosAindaUsados = new Set(arquivosNf.map((an) => an.numero_nf).filter(Boolean));
+    const numeros_nf = (doc.numeros_nf || []).filter((n) => !numerosRemovidos.has(n) || numerosAindaUsados.has(n));
+    const hashesRemovidos = new Set(removidos.map((an) => an.hash).filter(Boolean));
+    const hashesAindaUsados = new Set(arquivosNf.map((an) => an.hash).filter(Boolean));
+    const arquivos_hash = (doc.arquivos_hash || []).filter((h) => !hashesRemovidos.has(h) || hashesAindaUsados.has(h));
     let status = doc.status;
     if (!arquivos.length) status = 'arquivado';
     else if (diretoria && arquivos.every((url) => assinaturaDaPagina(sigs, url, 'master'))) status = 'assinado_diretoria';
     else if (!diretoria && arquivos.every((url) => assinaturaDaPagina(sigs, url, etapaGestao(doc)))) status = 'assinado_gestao';
-    const documento = await base44.entities.Documento.update(doc.id, { arquivos, lotes, status, pasta: status === 'assinado_diretoria' ? 'assinados' : 'pendente' });
+    const documento = await base44.entities.Documento.update(doc.id, {
+      arquivos, lotes, status, pasta: status === 'assinado_diretoria' ? 'assinados' : 'pendente',
+      arquivos_nf: arquivosNf, numeros_nf, arquivos_hash,
+    });
     return Response.json({ documento });
   } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
 }
