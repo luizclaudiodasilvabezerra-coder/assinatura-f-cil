@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/lib/AuthContext";
 import { podeCriarEnvelope, categoriaEnvelopeDoUsuario, nomeDoUsuario } from "@/lib/permissoes";
 import { signatarioRedirecionado } from "@/lib/redirecionamentoAssinatura";
+import { naoPodeAssinar, pessoasAssinaveis } from "@/lib/pessoasAssinatura";
 import CapturaMobileDialog from "@/components/CapturaMobileDialog";
 import DuplicidadeDialog from "@/components/DuplicidadeDialog";
 import { splitPdfIfNeeded, pdfPossuiSenha } from "@/lib/pdfSplit";
@@ -114,8 +115,9 @@ export default function NovoDocumento() {
   };
 
   // Laryssa não é gestão: ela não pode escolher a si mesma como destinatário.
-  const pessoas = cadastros.filter((c) => ["signatario", "destinatario", "ambos"].includes(c.tipo)
-    && !(ehLaryssa && (((c.email || "").toLowerCase() === (user?.email || "").toLowerCase() && !!c.email)
+  // Rayane e Tamires não assinam: ficam fora da lista de gestor e de destinatário.
+  const pessoas = pessoasAssinaveis(cadastros)
+    .filter((c) => !(ehLaryssa && (((c.email || "").toLowerCase() === (user?.email || "").toLowerCase() && !!c.email)
       || (c.nome || "").trim().toUpperCase() === "LARYSSA MATTOS")));
 
   // Destinatário do envelope criado pela Laryssa já é a gestão que vai assinar.
@@ -322,6 +324,12 @@ export default function NovoDocumento() {
         toast({ title: "Destinatário inválido", description: "Você não assina como gestão: escolha o gestor que vai assinar.", variant: "destructive" });
         return;
       }
+      // Rayane e Tamires não assinam: não podem ser gestor nem destinatário.
+      if (naoPodeAssinar({ nome: form.signatario_nome, email: form.signatario_email })
+        || naoPodeAssinar({ nome: form.destinatario_nome, email: form.destinatario_email })) {
+        toast({ title: "Gestor ou destinatário inválido", description: "Rayane e Tamires não assinam envelopes. Escolha outro gestor e outro destinatário.", variant: "destructive" });
+        return;
+      }
 
       const allArquivos = [...arquivosIndividuais, ...lotes.flatMap((l) => l.arquivos)];
       if (allArquivos.length === 0) {
@@ -390,7 +398,7 @@ export default function NovoDocumento() {
                 <Label htmlFor="signatario">Signatário (pasta pendente será gerada para ele)</Label>
                 <select id="signatario" value={form.signatario_cadastro_id} onChange={onSignatarioChange} disabled={signatarioFixo} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                   <option value="">— Selecionar do cadastro —</option>
-                  {cadastros.filter((c) => ["signatario", "destinatario", "ambos"].includes(c.tipo)).map((c) => (
+                  {pessoas.map((c) => (
                     <option key={c.id} value={c.id}>{c.nome}</option>
                   ))}
                 </select>
