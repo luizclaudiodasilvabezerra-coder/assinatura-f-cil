@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/lib/AuthContext";
 import { podeCriarEnvelope, categoriaEnvelopeDoUsuario, nomeDoUsuario } from "@/lib/permissoes";
 import { signatarioRedirecionado } from "@/lib/redirecionamentoAssinatura";
-import { naoPodeAssinar, pessoasAssinaveis } from "@/lib/pessoasAssinatura";
+import { naoPodeSerDestinatario, pessoasSignatarios, pessoasDestinatarios } from "@/lib/pessoasAssinatura";
 import CapturaMobileDialog from "@/components/CapturaMobileDialog";
 import DuplicidadeDialog from "@/components/DuplicidadeDialog";
 import { splitPdfIfNeeded, pdfPossuiSenha } from "@/lib/pdfSplit";
@@ -115,10 +115,12 @@ export default function NovoDocumento() {
   };
 
   // Laryssa não é gestão: ela não pode escolher a si mesma como destinatário.
-  // Rayane e Tamires não assinam: ficam fora da lista de gestor e de destinatário.
-  const pessoas = pessoasAssinaveis(cadastros)
+  const semLaryssa = (lista) => lista
     .filter((c) => !(ehLaryssa && (((c.email || "").toLowerCase() === (user?.email || "").toLowerCase() && !!c.email)
       || (c.nome || "").trim().toUpperCase() === "LARYSSA MATTOS")));
+  // Rayane e Tamires seguem como signatárias; só não podem ser destinatárias.
+  const pessoas = semLaryssa(pessoasSignatarios(cadastros));
+  const destinatarios = semLaryssa(pessoasDestinatarios(cadastros));
 
   // Destinatário do envelope criado pela Laryssa já é a gestão que vai assinar.
   const dadosSignatario = (origem) => {
@@ -324,10 +326,9 @@ export default function NovoDocumento() {
         toast({ title: "Destinatário inválido", description: "Você não assina como gestão: escolha o gestor que vai assinar.", variant: "destructive" });
         return;
       }
-      // Rayane e Tamires não assinam: não podem ser gestor nem destinatário.
-      if (naoPodeAssinar({ nome: form.signatario_nome, email: form.signatario_email })
-        || naoPodeAssinar({ nome: form.destinatario_nome, email: form.destinatario_email })) {
-        toast({ title: "Gestor ou destinatário inválido", description: "Rayane e Tamires não assinam envelopes. Escolha outro gestor e outro destinatário.", variant: "destructive" });
+      // Rayane e Tamires assinam, mas não podem ser destinatárias.
+      if (naoPodeSerDestinatario({ nome: form.destinatario_nome, email: form.destinatario_email })) {
+        toast({ title: "Destinatário inválido", description: "Rayane e Tamires não recebem envelopes como destinatárias. Escolha outro destinatário.", variant: "destructive" });
         return;
       }
 
@@ -439,7 +440,7 @@ export default function NovoDocumento() {
                   <Label htmlFor="destinatario_sel">Destinatário</Label>
                   <select id="destinatario_sel" onChange={onDestinatarioChange} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                     <option value="">— Selecionar do cadastro —</option>
-                    {pessoas.map((c) => (<option key={c.id} value={c.id}>{c.nome}</option>))}
+                    {destinatarios.map((c) => (<option key={c.id} value={c.id}>{c.nome}</option>))}
                   </select>
                   <Input value={form.destinatario_nome} onChange={update("destinatario_nome")} placeholder="Ou digite o nome do destinatário" className="mt-2" />
                 </div>
